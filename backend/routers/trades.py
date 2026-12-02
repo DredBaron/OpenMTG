@@ -10,6 +10,7 @@ from database import get_db
 from database_trades import get_trades_db
 from features import is_enabled, require_feature
 from security import get_current_user
+import services.locations as locations_service
 import services.photo_files as photo_files
 import services.webhooks as webhooks
 
@@ -17,9 +18,7 @@ import models
 import schemas
 from models.trade import Trade, TradeItem
 
-# /status stays reachable while the feature is off; main.py registers it before `router`, whose
-# GET /{trade_id} would otherwise capture it. Authentication runs before the feature check so an
-# anonymous caller still gets 401.
+
 status_router = APIRouter(prefix="/trades", tags=["trades"])
 router = APIRouter(
     prefix="/trades",
@@ -29,8 +28,7 @@ router = APIRouter(
 
 logger = logging.getLogger(__name__)
 
-# Lifecycle: proposed -> active (pending; both parties can confirm) -> processing (cards are
-# being transferred) -> accepted (completed). rejected and cancelled close an open trade.
+
 OPEN_STATUSES = ("proposed", "active")
 PROCESSING = "processing"
 
@@ -243,9 +241,7 @@ def update_items(
 
     became_active = trade.status == "proposed" and current_user.id == trade.counterpart_id
 
-    # Reset both confirmations in the same transaction as the item rewrite, and only
-    # while the trade is still open. A concurrent confirm can then never claim the
-    # trade with items the other party has not seen.
+
     changes = {
         Trade.initiator_confirmed:   False,
         Trade.counterpart_confirmed: False,
@@ -362,11 +358,6 @@ def _confirm_flag(trade: Trade, user_id: int):
 
 
 def _update_if_status(db_trades: Session, trade_id: int, statuses: tuple, changes: dict) -> bool:
-    """UPDATE trades SET <changes> WHERE id = ? AND status IN (<statuses>).
-
-    Returns True if the row changed. Every state change goes through this so a request
-    working from a stale read can never act on a trade that has since moved on.
-    """
     updated = (
         db_trades.query(Trade)
         .filter(Trade.id == trade_id, Trade.status.in_(statuses))
@@ -376,21 +367,13 @@ def _update_if_status(db_trades: Session, trade_id: int, statuses: tuple, change
 
 
 def _claim_for_processing(db_trades: Session, trade_id: int) -> bool:
-    """Atomically move a fully confirmed, pending trade to processing.
-
-    UPDATE trades SET status = 'processing'
-    WHERE id = ? AND status = 'active' AND initiator_confirmed AND counterpart_confirmed
-
-    Only the request whose UPDATE changes the row may run the transfer. Any other request
-    (a double click, or both parties confirming at the same moment) changes no rows.
-    """
     claimed = (
         db_trades.query(Trade)
         .filter(
             Trade.id == trade_id,
             Trade.status == "active",
-            Trade.initiator_confirmed == True,   # noqa: E712
-            Trade.counterpart_confirmed == True,  # noqa: E712
+            Trade.initiator_confirmed == True,
+            Trade.counterpart_confirmed == True,
         )
         .update({Trade.status: PROCESSING}, synchronize_session=False)
     )
@@ -399,22 +382,17 @@ def _claim_for_processing(db_trades: Session, trade_id: int) -> bool:
 
 
 def _complete_trade(trade: Trade, my_flag, db_trades: Session, db_main: Session) -> None:
-    """pending -> processing -> completed, or back to pending if the transfer fails."""
     if not _claim_for_processing(db_trades, trade.id):
         raise _conflict("This trade is already being processed or has changed. Reload it.")
 
     try:
         _execute_transfer(trade, db_trades, db_main)
     except AlreadyTransferred:
-        # The cards moved in an earlier attempt (the marker commits with the card moves), so
-        # the trade is complete. Nothing was changed by this attempt.
         db_main.rollback()
-        logger.error("Trade %s: refused a second transfer; marking it completed", trade.id)
+        logger.error("Trade %s: refused a second transfer. Marking it completed", trade.id)
         _mark_completed(db_trades, trade.id)
         raise _conflict("This trade has already been completed. Reload it.")
     except Exception:
-        # Undo any card changes in the main database FIRST, then return the trade to
-        # pending with this party's confirmation cleared so they can review and retry.
         db_main.rollback()
         _release_processing(db_trades, trade.id, my_flag)
         raise
@@ -436,10 +414,6 @@ class AlreadyTransferred(Exception):
 
 
 def _record_transfer(db_main: Session, trade_id: int) -> None:
-    """Write the trade's transfer marker into the open main-database transaction.
-
-    It commits together with the card moves, so it exists exactly when the cards moved. The unique
-    trade_id rejects a second transfer of the same trade before any card is touched."""
     db_main.add(models.TradeTransfer(trade_id=trade_id))
     try:
         db_main.flush()
@@ -448,7 +422,6 @@ def _record_transfer(db_main: Session, trade_id: int) -> None:
 
 
 def _mark_completed(db_trades: Session, trade_id: int, raise_errors: bool = False) -> None:
-    """processing -> accepted (completed)."""
     try:
         _update_if_status(db_trades, trade_id, (PROCESSING,), {Trade.status: "accepted"})
         db_trades.commit()
@@ -456,8 +429,7 @@ def _mark_completed(db_trades: Session, trade_id: int, raise_errors: bool = Fals
         db_trades.rollback()
         if raise_errors:
             raise
-        logger.exception("Trade %s could not be marked completed; it will be completed at the "
-                         "next startup", trade_id)
+        logger.exception("Trade %s could not be marked completed. It will be completed at the next startup", trade_id)
 
 
 def _release_processing(db_trades: Session, trade_id: int, my_flag) -> None:
@@ -468,23 +440,18 @@ def _release_processing(db_trades: Session, trade_id: int, my_flag) -> None:
         db_trades.commit()
     except Exception:
         db_trades.rollback()
-        logger.exception("Trade %s could not be returned to pending; it will be reset at "
-                         "the next startup", trade_id)
+        logger.exception("Trade %s could not be returned to pending. It will be reset at the next startup", trade_id)
 
 
 def _execute_transfer(trade: Trade, db_trades: Session, db_main: Session):
-    # First, so an already-transferred trade is recognised before any check or card change.
     _record_transfer(db_main, trade.id)
 
     all_items = db_trades.query(TradeItem).filter_by(trade_id=trade.id).all()
 
     for item in all_items:
-        # Items saved before quantities were validated at the API could hold 0 or a
-        # negative number, which would move cards in the wrong direction.
         if item.quantity is None or item.quantity < 1:
             raise HTTPException(status_code=400,
-                detail=f"Trade item {item.card_snapshot_name!r} has an invalid quantity; "
-                       "update the trade items before confirming")
+                detail=f"Trade item {item.card_snapshot_name!r} has an invalid quantity. Update the trade items before confirming")
         src_entry = (
             db_main.query(models.CollectionEntry)
             .options(joinedload(models.CollectionEntry.card))
@@ -511,24 +478,19 @@ def _execute_transfer(trade: Trade, db_trades: Session, db_main: Session):
 
         src_entry.quantity -= item.quantity
         if src_entry.quantity <= 0:
-            # Every copy left, so the entry and its photos go. Photos are not moved to the
-            # receiver: they are the sender's uploads, and the cards may merge into an
-            # existing entry. An entry that keeps copies keeps its photos.
             removed_photo_paths.extend(photo_files.entry_photo_paths(src_entry))
             db_main.delete(src_entry)
         else:
             db_main.flush()
 
-        existing_dst = (
-            db_main.query(models.CollectionEntry)
-            .filter_by(
-                user_id=dst_user_id,
-                card_id=src_entry.card_id,
-                foil=src_entry.foil,
-                condition=src_entry.condition,
-                language=src_entry.language,
-            )
-            .first()
+        existing_dst = locations_service.find_matching_entry(
+            db_main,
+            user_id=dst_user_id,
+            card_id=src_entry.card_id,
+            foil=src_entry.foil,
+            condition=src_entry.condition,
+            language=src_entry.language,
+            location_id=None,
         )
         if existing_dst:
             existing_dst.quantity += item.quantity
