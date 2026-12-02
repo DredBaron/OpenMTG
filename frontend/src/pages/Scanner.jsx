@@ -5,6 +5,7 @@ import { Search, Plus, Check } from 'lucide-react'
 import { useAuth } from '../hooks/useAuth'
 import api from '../api'
 import SetPicker from '../components/SetPicker'
+import LocationSelect from '../components/LocationSelect'
 import { useCurrency } from '../hooks/useCurrency'
 import { formatPrice, resolvePrice } from '../utils/currency'
 
@@ -17,7 +18,7 @@ export default function Scanner() {
   const [query, setQuery] = useState('')
   const [results, setResults] = useState([])
   const [selected, setSelected] = useState(null)
-  const [form, setForm] = useState({ quantity: 1, condition: 'NM', foil: false, language: 'en' })
+  const [form, setForm] = useState({ quantity: 1, condition: 'NM', foil: false, language: 'en', location_id: null })
   const [searching, setSearching] = useState(false)
   const [added, setAdded] = useState(false)
   const [error, setError] = useState('')
@@ -52,7 +53,7 @@ export default function Scanner() {
     setQuery('')
     setSelected(null)
     setResults([])
-    setForm({ quantity: 1, condition: 'NM', foil: false, language: 'en' })
+    setForm(f => ({ quantity: 1, condition: 'NM', foil: false, language: 'en', location_id: f.location_id }))
     setTimeout(() => setAdded(false), 2000)
     inputRef.current?.focus()
   }
@@ -178,6 +179,9 @@ export default function Scanner() {
               </div>
             </div>
 
+            <LocationSelect value={form.location_id} style={{ marginTop: '0.75rem', marginBottom: 0 }}
+              onChange={id => setForm(f => ({ ...f, location_id: id }))} />
+
             <label className="scanner-foil-label">
               <input type="checkbox" checked={form.foil}
                 onChange={e => setForm(f => ({ ...f, foil: e.target.checked }))}
@@ -200,7 +204,7 @@ export default function Scanner() {
       {!selected && results.length === 0 && !added && (
         <div className="empty-state">
           <p>Search for any Magic card by name.</p>
-          <p>Scryfall's fuzzy search handles typos and partial names.</p>
+          <p>Scryfall's fuzzy search usually handles typos and partial names.</p>
         </div>
       )}
     </div>

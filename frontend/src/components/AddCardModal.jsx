@@ -3,6 +3,7 @@ import { useQueryClient, useMutation } from '@tanstack/react-query'
 import { Search } from 'lucide-react'
 import api from '../api'
 import SetPicker from './SetPicker'
+import LocationSelect from './LocationSelect'
 import { useCurrency } from '../hooks/useCurrency'
 import { formatPrice, resolvePrice } from '../utils/currency'
 
@@ -11,7 +12,7 @@ export default function AddCardModal({ onClose }) {
   const [query, setQuery] = useState('')
   const [results, setResults] = useState([])
   const [selected, setSelected] = useState(null)
-  const [form, setForm] = useState({ quantity: 1, condition: 'NM', foil: false, language: 'en' })
+  const [form, setForm] = useState({ quantity: 1, condition: 'NM', foil: false, language: 'en', location_id: null })
   const [searching, setSearching] = useState(false)
   const { currency, market } = useCurrency()
 
@@ -119,6 +120,8 @@ export default function AddCardModal({ onClose }) {
                 </label>
               </div>
             </div>
+            <LocationSelect value={form.location_id} style={{ marginTop: '0.75rem' }}
+              onChange={id => setForm(f => ({ ...f, location_id: id }))} />
           </>
         )}
 
