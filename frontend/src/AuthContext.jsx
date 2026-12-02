@@ -1,7 +1,7 @@
 import { createContext, useState, useEffect } from 'react'
 import api from './api'
 
-export const AuthContext = createContext(null) // eslint-disable-line react-refresh/only-export-components
+export const AuthContext = createContext(null)
 
 export function AuthProvider({ children }) {
   const [user, setUser] = useState(null)
@@ -12,6 +12,7 @@ export function AuthProvider({ children }) {
   const [scannerEnabled, setScannerEnabled] = useState(true)
   const [tradesEnabled, setTradesEnabled] = useState(true)
   const [homeAssistantEnabled, setHomeAssistantEnabled] = useState(false)
+  const [locationsEnabled, setLocationsEnabled] = useState(false)
 
   useEffect(() => {
     const init = async () => {
@@ -45,6 +46,11 @@ export function AuthProvider({ children }) {
       try {
         const feat = await api.get('/webhooks/status')
         setHomeAssistantEnabled(feat.data.enabled)
+      } catch { /* non-fatal */ }
+
+      try {
+        const feat = await api.get('/locations/status')
+        setLocationsEnabled(feat.data.enabled)
       } catch { /* non-fatal */ }
 
       const token = localStorage.getItem('token')
@@ -92,7 +98,7 @@ export function AuthProvider({ children }) {
   }
 
   return (
-    <AuthContext.Provider value={{ user, loading, setupRequired, dbBackend, showroomEnabled, scannerEnabled, tradesEnabled, homeAssistantEnabled, login, logout, completeSetup, refreshUser }}>
+    <AuthContext.Provider value={{ user, loading, setupRequired, dbBackend, showroomEnabled, scannerEnabled, tradesEnabled, homeAssistantEnabled, locationsEnabled, login, logout, completeSetup, refreshUser }}>
       {children}
     </AuthContext.Provider>
   )
