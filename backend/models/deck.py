@@ -16,9 +16,12 @@ class Deck(Base):
     is_public   = Column(Boolean, default=False)
     created_at  = Column(DateTime(timezone=True), server_default=func.now(), default=lambda: datetime.now(timezone.utc))
     updated_at  = Column(DateTime(timezone=True), onupdate=func.now())
+    location_id = Column(Integer, ForeignKey("locations.id"), nullable=True, index=True)
+    showroom_show_location = Column(Boolean, default=False, server_default='false', nullable=False)
 
-    owner = relationship("User",     back_populates="decks")
-    cards = relationship("DeckCard", back_populates="deck", cascade="all, delete-orphan")
+    owner    = relationship("User",     back_populates="decks")
+    cards    = relationship("DeckCard", back_populates="deck", cascade="all, delete-orphan")
+    location = relationship("Location")
 
 
 class DeckCard(Base):
