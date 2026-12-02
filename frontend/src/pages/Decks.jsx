@@ -6,6 +6,8 @@ import { Plus, Upload, Trash2, ChevronRight, Eye } from 'lucide-react'
 import ConfirmModal from '../components/ConfirmModal'
 import { DeckPreviewRow } from '../components/DeckPreviewRow'
 import DeckImportModal from '../components/DeckImportModal'
+import LocationSelect from '../components/LocationSelect'
+import { useLocations, locationNameMap } from '../hooks/useLocations'
 import api from '../api'
 
 const DECK_CARD_W = 60
@@ -15,9 +17,11 @@ export default function Decks() {
 
   const qc = useQueryClient()
   const { showroomEnabled } = useAuth()
+  const { locations } = useLocations()
+  const locationNames = locationNameMap(locations)
   const [showCreate, setShowCreate] = useState(false)
   const [showImport, setShowImport] = useState(false)
-  const [form, setForm] = useState({ name: '', format: '', description: '' })
+  const [form, setForm] = useState({ name: '', format: '', description: '', location_id: null })
   const [confirmAction, setConfirmAction] = useState(null)
 
   const { data: decks = [], loading } = useQuery({
@@ -30,7 +34,7 @@ export default function Decks() {
     onSuccess: () => {
       qc.invalidateQueries(['decks'])
       setShowCreate(false)
-      setForm({ name: '', format: '', description: '' })
+      setForm({ name: '', format: '', description: '', location_id: null })
     }
   })
 
@@ -74,6 +78,7 @@ export default function Decks() {
             key={deck.id}
             deck={deck}
             cardW={DECK_CARD_W}
+            location={locationNames[deck.location_id]}
             actions={
               <>
                 {showroomEnabled && (
@@ -124,6 +129,8 @@ export default function Decks() {
               <textarea rows={2} value={form.description}
                 onChange={e => setForm(f => ({ ...f, description: e.target.value }))} />
             </div>
+            <LocationSelect value={form.location_id}
+              onChange={id => setForm(f => ({ ...f, location_id: id }))} />
             <div className="modal-footer">
               <button className="btn btn-ghost" onClick={() => setShowCreate(false)}>Cancel</button>
               <button className="btn btn-primary" onClick={() => create.mutate()}

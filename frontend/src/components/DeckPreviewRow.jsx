@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { MapPin } from 'lucide-react'
 
 const CARD_GAP = 4
 
@@ -7,7 +8,7 @@ function scryfallImg(scryfallId, size = 'small') {
   return `https://cards.scryfall.io/${size}/front/${scryfallId[0]}/${scryfallId[1]}/${scryfallId}.jpg`
 }
 
-export function DeckPreviewRow({ deck, cardW, actions }) {
+export function DeckPreviewRow({ deck, cardW, actions, location }) {
   const stripRef = useRef(null)
   const [visibleCount, setVisibleCount] = useState(0)
 
@@ -32,6 +33,9 @@ export function DeckPreviewRow({ deck, cardW, actions }) {
         </div>
         {deck.card_count > 0 && (
           <div className="deck-column-meta">{deck.card_count} cards</div>
+        )}
+        {location && (
+          <div className="deck-column-meta location-label"><MapPin size={12} /> {location}</div>
         )}
       </div>
       <div ref={stripRef} className="showroom-deck-strip">

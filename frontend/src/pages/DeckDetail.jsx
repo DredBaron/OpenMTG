@@ -10,6 +10,7 @@ import api from '../api'
 import ConfirmModal from '../components/ConfirmModal'
 import CardImageModal from '../components/CardImageModal'
 import DeckAnalysisModal from '../components/DeckAnalysisModal'
+import LocationSelect from '../components/LocationSelect'
 import DeckAddCardModal from '../components/DeckAddCardModal'
 import SetPicker from '../components/SetPicker'
 
@@ -239,6 +240,22 @@ function CardSection({ title, cards, deckId, selectedIds, toggleSelect, onView, 
   )
 }
 
+function DeckLocation({ deck, deckKey }) {
+  const qc = useQueryClient()
+  const setLocation = useMutation({
+    mutationFn: (locationId) => api.patch(`/decks/${deck.id}`, { location_id: locationId }),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['deck', deckKey] })
+      qc.invalidateQueries({ queryKey: ['decks'] })
+      qc.invalidateQueries({ queryKey: ['locations'] })
+    },
+  })
+  return (
+    <LocationSelect value={deck.location_id} style={{ marginTop: '0.5rem', marginBottom: 0, maxWidth: 260 }}
+      onChange={id => setLocation.mutate(id)} />
+  )
+}
+
 export default function DeckDetail() {
   const { id } = useParams()
   const { currency, market } = useCurrency()
@@ -297,6 +314,7 @@ export default function DeckDetail() {
             {deck.format && <span className="text-capitalize">{deck.format} | </span>}
             {totalCards} cards | Est. <span className="text-gold">{formatPrice(totalValue, currency, market)}</span>
           </div>
+          <DeckLocation deck={deck} deckKey={id} />
         </div>
 
         <div className="flex-gap">
