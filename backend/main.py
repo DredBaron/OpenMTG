@@ -2,7 +2,7 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI
 from slowapi import _rate_limit_exceeded_handler
 from slowapi.errors import RateLimitExceeded
-from routers import auth, cards, collections, currencies, converted_currencies, decks, export, admin, settings, telemetry, wishlist, showroom, scanner, trades, webhook_credentials, webhook_inbound
+from routers import auth, cards, collections, currencies, converted_currencies, decks, export, admin, settings, telemetry, wishlist, showroom, scanner, trades, webhook_credentials, webhook_inbound, locations
 from limiter import limiter
 from services.price_refresh import start_scheduler as start_price_scheduler
 from services.telemetry import start_scheduler as start_telemetry_scheduler
@@ -37,9 +37,7 @@ app.include_router(telemetry.router)
 app.include_router(wishlist.router)
 app.include_router(scanner.router)
 
-# Feature-gated routers answer 403 while an admin has the feature switched off. Each feature's
-# ungated /status router must be registered first: routes match in registration order, and a
-# gated catch-all such as GET /trades/{trade_id} would otherwise capture GET /trades/status.
+# Feature-gated routers, answers 403 while the feature is switched off.
 app.include_router(showroom.status_router)
 app.include_router(showroom.router)
 app.include_router(trades.status_router)
@@ -47,6 +45,8 @@ app.include_router(trades.router)
 app.include_router(webhook_credentials.status_router)
 app.include_router(webhook_credentials.router)
 app.include_router(webhook_inbound.router)
+app.include_router(locations.status_router)
+app.include_router(locations.router)
 
 @app.get("/health")
 def health():
