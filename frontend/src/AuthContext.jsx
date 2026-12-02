@@ -1,7 +1,7 @@
 import { createContext, useState, useEffect } from 'react'
 import api from './api'
 
-export const AuthContext = createContext(null)
+export const AuthContext = createContext(null) // eslint-disable-line react-refresh/only-export-components
 
 export function AuthProvider({ children }) {
   const [user, setUser] = useState(null)
