@@ -29,6 +29,7 @@ def _collection_to_rows(entries: list) -> list[dict]:
             "notes":            e.notes or "",
             "price_usd":        e.card.price_usd,
             "price_usd_foil":   e.card.price_usd_foil,
+            "location":         e.location.name if e.location else "",
         }
         for e in entries
     ]
@@ -70,7 +71,7 @@ def _rows_to_sql(rows: list[dict], table: str) -> str:
         cols = ", ".join(row.keys())
         vals = ", ".join(
             "NULL" if v is None
-            else f"'{str(v).replace(chr(39), chr(39)*2)}'"  # escape single quotes
+            else f"'{str(v).replace(chr(39), chr(39)*2)}'"
             for v in row.values()
         )
         lines.append(f"INSERT INTO {table} ({cols}) VALUES ({vals});")
@@ -117,7 +118,7 @@ def export_collection_json(
 ):
     entries = (
         db.query(models.CollectionEntry)
-        .options(joinedload(models.CollectionEntry.card))
+        .options(joinedload(models.CollectionEntry.card), joinedload(models.CollectionEntry.location))
         .filter(models.CollectionEntry.user_id == current_user.id)
         .all()
     )
@@ -133,7 +134,7 @@ def export_collection_csv(
 ):
     entries = (
         db.query(models.CollectionEntry)
-        .options(joinedload(models.CollectionEntry.card))
+        .options(joinedload(models.CollectionEntry.card), joinedload(models.CollectionEntry.location))
         .filter(models.CollectionEntry.user_id == current_user.id)
         .all()
     )
@@ -148,7 +149,7 @@ def export_collection_sql(
 ):
     entries = (
         db.query(models.CollectionEntry)
-        .options(joinedload(models.CollectionEntry.card))
+        .options(joinedload(models.CollectionEntry.card), joinedload(models.CollectionEntry.location))
         .filter(models.CollectionEntry.user_id == current_user.id)
         .all()
     )

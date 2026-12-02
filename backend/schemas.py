@@ -1,5 +1,6 @@
-from pydantic import BaseModel, EmailStr, ConfigDict, Field, field_validator
+from pydantic import BaseModel, EmailStr, ConfigDict, Field, field_validator, model_validator
 from datetime import datetime
+from typing import Literal
 
 # Auth
 
@@ -105,6 +106,8 @@ class CollectionEntryOut(BaseModel):
     on_loan: bool
     loaned_to: str | None
     loan_date: datetime | None
+    location_id: int | None = None
+    showroom_show_location: bool = False
     in_decks: int = 0
     photos: list[CardPhotoOut] = []
     card: CardOut
@@ -117,6 +120,7 @@ class AddCardRequest(BaseModel):
     condition: str = "NM"
     language: str = "en"
     notes: str | None = None
+    location_id: int | None = None
 
 class UpdateCardRequest(BaseModel):
     quantity: int | None = Field(default=None, ge=1)
@@ -130,6 +134,8 @@ class UpdateCardRequest(BaseModel):
     on_loan: bool | None = None
     loaned_to: str | None = None
     loan_date: datetime | None = None
+    location_id: int | None = None
+    showroom_show_location: bool | None = None
 
 class ImportResult(BaseModel):
     imported: int
@@ -157,6 +163,8 @@ class DeckOut(BaseModel):
     created_at: datetime
     card_count: int = 0
     preview_cards: list[DeckPreviewCard] = []
+    location_id: int | None = None
+    showroom_show_location: bool = False
     model_config = ConfigDict(from_attributes=True)
 
 class DeckCardOut(BaseModel):
@@ -176,6 +184,8 @@ class DeckDetailOut(BaseModel):
     is_public: bool
     created_at: datetime
     cards: list[DeckCardOut]
+    location_id: int | None = None
+    showroom_show_location: bool = False
     model_config = ConfigDict(from_attributes=True)
 
 class CreateDeckRequest(BaseModel):
@@ -183,12 +193,14 @@ class CreateDeckRequest(BaseModel):
     format: str | None = None
     description: str | None = None
     is_public: bool = False
+    location_id: int | None = None
 
 class DeckImportRequest(BaseModel):
     name: str
     format: str | None = None
     description: str | None = None
     list_text: str
+    location_id: int | None = None
 
 class DeckImportResult(BaseModel):
     deck_id: int
@@ -202,6 +214,8 @@ class UpdateDeckRequest(BaseModel):
     format: str | None = None
     description: str | None = None
     is_public: bool | None = None
+    location_id: int | None = None
+    showroom_show_location: bool | None = None
 
 class AddDeckCardRequest(BaseModel):
     scryfall_id: str
@@ -229,6 +243,7 @@ class ShowroomDeckOut(BaseModel):
     description: str | None
     card_count: int
     preview_cards: list[ShowroomPreviewCard]
+    location_name: str | None = None
     model_config = ConfigDict(from_attributes=True)
 
 class ShowroomCardOut(BaseModel):
@@ -236,11 +251,86 @@ class ShowroomCardOut(BaseModel):
     name: str
     image_uri: str | None
     foil: bool
+    location_name: str | None = None
     model_config = ConfigDict(from_attributes=True)
 
 class ShowroomOut(BaseModel):
     decks: list[ShowroomDeckOut]
     cards: list[ShowroomCardOut]
+
+class ShowroomDeckDetailOut(BaseModel):
+    id: int
+    name: str
+    format: str | None
+    description: str | None
+    is_public: bool
+    created_at: datetime
+    cards: list[DeckCardOut]
+    location_name: str | None = None
+    model_config = ConfigDict(from_attributes=True)
+
+# Locations
+
+LocationKind = Literal["binder", "box", "display_case", "bag", "deck", "custom"]
+
+def _required_name(v: str) -> str:
+    v = v.strip()
+    if not v:
+        raise ValueError("Name must not be blank")
+    return v
+
+class LocationOut(BaseModel):
+    id: int
+    name: str
+    kind: str
+    custom_type_id: int | None
+    type_label: str
+    notes: str | None
+    card_count: int = 0
+    deck_count: int = 0
+    created_at: datetime
+
+class CreateLocationRequest(BaseModel):
+    name: str = Field(max_length=100)
+    kind: LocationKind
+    custom_type_id: int | None = None
+    notes: str | None = Field(default=None, max_length=2000)
+
+    _name = field_validator("name")(_required_name)
+
+    @model_validator(mode="after")
+    def custom_type_matches_kind(self):
+        if self.kind == "custom" and self.custom_type_id is None:
+            raise ValueError("A custom location needs custom_type_id")
+        if self.kind != "custom" and self.custom_type_id is not None:
+            raise ValueError("custom_type_id is only allowed with kind 'custom'")
+        return self
+
+class UpdateLocationRequest(BaseModel):
+    name: str | None = Field(default=None, max_length=100)
+    kind: LocationKind | None = None
+    custom_type_id: int | None = None
+    notes: str | None = Field(default=None, max_length=2000)
+
+    _name = field_validator("name")(lambda v: v if v is None else _required_name(v))
+
+    @model_validator(mode="after")
+    def custom_type_matches_kind(self):
+        if self.kind == "custom" and self.custom_type_id is None:
+            raise ValueError("A custom location needs custom_type_id")
+        if self.kind != "custom" and self.custom_type_id is not None:
+            raise ValueError("custom_type_id is only allowed with kind 'custom'")
+        return self
+
+class CustomLocationTypeOut(BaseModel):
+    id: int
+    name: str
+    location_count: int = 0
+
+class CreateCustomLocationTypeRequest(BaseModel):
+    name: str = Field(max_length=50)
+
+    _name = field_validator("name")(_required_name)
 
 # Trades
 
@@ -303,3 +393,4 @@ class SettingsUpdate(BaseModel):
     trades_enabled: bool | None = None
     home_assistant_integration_enabled: bool | None = None
     home_assistant_max_credentials_per_user: int | None = None
+    locations_enabled: bool | None = None

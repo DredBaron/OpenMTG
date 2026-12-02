@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react'
 import { useParams, Link } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
-import { ChevronLeft } from 'lucide-react'
+import { ChevronLeft, MapPin } from 'lucide-react'
 import CardImageModal from '../components/CardImageModal'
 import api, { isForbidden, retryUnlessForbidden } from '../api'
 
@@ -89,6 +89,9 @@ export default function ShowroomDeckView() {
           {deck.format && <span className="text-capitalize">{deck.format}</span>}
           {deck.description && ` · ${deck.description}`}
         </div>
+        {deck.location_name && (
+          <div className="deck-column-meta location-label"><MapPin size={12} /> {deck.location_name}</div>
+        )}
       </div>
 
       <CardSection title="Commander" entries={commanders} gridMin={180} />

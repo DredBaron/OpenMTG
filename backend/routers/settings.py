@@ -59,6 +59,9 @@ def update_settings(payload: SettingsUpdate, db: Session = Depends(get_db)):
             str(payload.home_assistant_max_credentials_per_user),
         )
 
+    if payload.locations_enabled is not None:
+        settings_service.set_value(db, "locations_enabled", "true" if payload.locations_enabled else "false")
+
     return settings_service.get_all(db)
 
 

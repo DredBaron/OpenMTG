@@ -9,6 +9,7 @@ import json
 import re
 import models
 import schemas
+import services.locations as locations_service
 import services.scryfall as scryfall_service
 from schemas import CreateDeckRequest, UpdateDeckRequest, AddDeckCardRequest, UpdateDeckCardRequest
 from services.scryfall_queue import scryfall_queue, Priority
@@ -49,6 +50,8 @@ def list_decks(
             created_at=deck.created_at,
             card_count=sum(dc.quantity for dc in mainboard),
             preview_cards=preview_cards,
+            location_id=deck.location_id,
+            showroom_show_location=deck.showroom_show_location,
         ))
     return result
 
@@ -59,12 +62,17 @@ def create_deck(
     db: Session = Depends(get_db),
     current_user: models.User = Depends(get_current_user),
 ):
+    location_id = None
+    if payload.location_id is not None:
+        location_id = locations_service.resolve_location_id(db, current_user.id, payload.location_id)
+
     deck = models.Deck(
         user_id=current_user.id,
         name=payload.name,
         format=payload.format,
         description=payload.description,
         is_public=payload.is_public,
+        location_id=location_id,
     )
     db.add(deck)
     db.commit()
@@ -84,7 +92,9 @@ def import_deck(
     name = payload.name
     fmt = payload.format
     description = payload.description
-    # Checked before streaming starts so an oversized list gets a plain 400 and creates no deck.
+    location_id = None
+    if payload.location_id is not None:
+        location_id = locations_service.resolve_location_id(_db, user_id, payload.location_id)
     lines = import_lines(payload.list_text)
 
     SECTION_RE = re.compile(
@@ -104,6 +114,7 @@ def import_deck(
                 name=name,
                 format=fmt,
                 description=description,
+                location_id=location_id,
             )
             db.add(deck)
             db.commit()
@@ -235,6 +246,11 @@ def update_deck(
         deck.description = payload.description
     if payload.is_public is not None:
         deck.is_public = payload.is_public
+    if "location_id" in payload.model_fields_set:
+        deck.location_id = locations_service.resolve_location_id(db, current_user.id, payload.location_id)
+    if payload.showroom_show_location is not None:
+        locations_service.require_enabled(db)
+        deck.showroom_show_location = payload.showroom_show_location
 
     db.commit()
     db.refresh(deck)

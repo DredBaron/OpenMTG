@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Book, Layers, Search, BarChart2, UserCog, Settings, Star, Menu, LogOut, Eye, ArrowLeftRight, Webhook } from 'lucide-react'
+import { Book, Layers, Search, BarChart2, UserCog, Settings, Star, Menu, LogOut, Eye, ArrowLeftRight, Webhook, MapPin } from 'lucide-react'
 import { Outlet, NavLink } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 import { useAuth } from '../hooks/useAuth'
@@ -15,6 +15,7 @@ const BASE_NAV_LINKS = [
 const SCANNER_LINK   = { to: '/card-search',  icon: Search,         label: 'Card Search' }
 const TRADES_LINK    = { to: '/trades',       icon: ArrowLeftRight, label: 'Trades', pendingKey: true }
 const WEBHOOKS_LINK  = { to: '/webhooks',     icon: Webhook,        label: 'Webhooks' }
+const LOCATIONS_LINK = { to: '/locations',    icon: MapPin,         label: 'Locations' }
 
 const ADMIN_LINKS = [
   { to: '/admin',    icon: UserCog,  label: 'Admin' },
@@ -34,7 +35,7 @@ function NavItem({ to, icon: Icon, label, hasPending, onClick }) {
 }
 
 export default function Layout() {
-  const { user, logout, showroomEnabled, scannerEnabled, tradesEnabled, homeAssistantEnabled } = useAuth()
+  const { user, logout, showroomEnabled, scannerEnabled, tradesEnabled, homeAssistantEnabled, locationsEnabled } = useAuth()
   const showroomLink = { to: `/showroom/edit/${user?.username?.toLowerCase()}`, icon: Eye, label: 'Showroom' }
   const isMobile = useIsMobile()
   const [menuOpen, setMenuOpen] = useState(false)
@@ -48,9 +49,13 @@ export default function Layout() {
   })
   const hasPendingTrade = (pendingData?.count ?? 0) > 0
 
-  const navLinks = scannerEnabled
-    ? [...BASE_NAV_LINKS.slice(0, 3), SCANNER_LINK, ...BASE_NAV_LINKS.slice(3)]
-    : BASE_NAV_LINKS
+  const navLinks = [
+    ...BASE_NAV_LINKS.slice(0, 2),
+    ...(locationsEnabled ? [LOCATIONS_LINK] : []),
+    BASE_NAV_LINKS[2],
+    ...(scannerEnabled ? [SCANNER_LINK] : []),
+    ...BASE_NAV_LINKS.slice(3),
+  ]
   const withTrades    = tradesEnabled  ? [...navLinks, TRADES_LINK]    : navLinks
   const withWebhooks  = homeAssistantEnabled ? [...withTrades, WEBHOOKS_LINK] : withTrades
   const baseLinks     = showroomEnabled ? [...withWebhooks, showroomLink] : withWebhooks

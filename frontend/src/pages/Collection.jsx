@@ -12,6 +12,7 @@ import { downloadFile } from '../utils/downloadFile';
 import CONDITION_MULTIPLIERS from '../constants';
 import { useCurrency } from '../hooks/useCurrency'
 import { useAuth } from '../hooks/useAuth'
+import { useLocations, locationNameMap } from '../hooks/useLocations'
 import { formatPrice, resolvePrice } from '../utils/currency'
 
 function getPrice(entry, currency, market) {
@@ -43,7 +44,10 @@ export default function Collection() {
   const [openMenuId, setOpenMenuId] = useState(null);
   const [confirmAction, setConfirmAction] = useState(null);
   const { currency, market } = useCurrency()
-  const { showroomEnabled } = useAuth()
+  const { showroomEnabled, locationsEnabled } = useAuth()
+  const { locations } = useLocations()
+  const locationNames = locationNameMap(locations)
+  const [locationFilter, setLocationFilter] = useState('all')
 
   const openColMenu = () => {
     if (colMenuBtnRef.current) {
@@ -58,7 +62,8 @@ export default function Collection() {
     qty:       true,
     condition: !isMobile,
     price:     true,
-    notes:     !isMobile,
+    location:  !isMobile && locationsEnabled,
+    notes:     !isMobile && !locationsEnabled,
   });
   const toggleCol = (col) => setVisibleCols(prev => ({ ...prev, [col]: !prev[col] }));
 
@@ -125,6 +130,8 @@ export default function Collection() {
 
   const COLOR_MAP = { White: 'W', Red: 'R', Green: 'G', Blue: 'U', Black: 'B' };
 
+  const activeLocationFilter = locations.some(l => String(l.id) === locationFilter) ? locationFilter : 'all'
+
   let displayedEntries = entries
   .filter(entry => {
     if (filters.colors.length > 0) {
@@ -135,6 +142,7 @@ export default function Collection() {
 
     if (filters.foil !== null && entry.foil !== filters.foil) return false;
     if (filters.favoritesOnly && !entry.is_favorite) return false;
+    if (activeLocationFilter !== 'all' && String(entry.location_id) !== activeLocationFilter) return false;
 
     if (filters.rarity.length > 0 && !filters.rarity.map(r => r.toLowerCase()).includes(entry.card.rarity)) return false;
 
@@ -215,6 +223,7 @@ export default function Collection() {
               ['qty',       'Quantity'],
               ['condition', 'Condition'],
               ['price',     'Price'],
+              ...(locationsEnabled ? [['location', 'Location']] : []),
               ['notes',     'Notes'],
             ].map(([key, label]) => (
               <label key={key} className="col-menu-label">
@@ -383,6 +392,16 @@ export default function Collection() {
       {sortBy && <button onClick={() => setSortOrder(o => o === 'asc' ? 'desc' : 'asc')}>{sortOrder === 'asc' ? '↑' : '↓'}</button>}
       </div>
 
+      {locationsEnabled && (
+        <div className="filter-group">
+        <span>Location</span>
+        <select value={activeLocationFilter} onChange={e => { setLocationFilter(e.target.value); setCurrentPage(1); }}>
+        <option value="all">All</option>
+        {locations.map(l => <option key={l.id} value={String(l.id)}>{l.name}</option>)}
+        </select>
+        </div>
+      )}
+
       {selectedIds.size > 0 && (
         <div className="selection-bar">
           <span className="selection-count">{selectedIds.size} selected</span>
@@ -408,6 +427,7 @@ export default function Collection() {
       {visibleCols.qty && <th>Qty</th>}
       {visibleCols.condition && <th>Condition</th>}
       {visibleCols.price && <th>Price</th>}
+      {locationsEnabled && visibleCols.location && <th>Location</th>}
       {visibleCols.notes && <th>Notes</th>}
       <th style={{ textAlign: 'right' }}>
         <input type="checkbox" checked={allOnPageSelected} onChange={toggleSelectAll} className="input-check" />
@@ -468,6 +488,9 @@ export default function Collection() {
               </>
             ) : '-'}
           </td>
+        )}
+        {locationsEnabled && visibleCols.location && (
+          <td className="text-muted-sm">{locationNames[entry.location_id] ?? ''}</td>
         )}
         {visibleCols.notes && (
           <td className="collection-notes-cell">{entry.notes}</td>

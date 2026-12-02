@@ -9,6 +9,7 @@ from models.currency import ConvertedCurrency
 from models.price_history import PriceHistory
 from models.webhook_credential import WebhookCredential
 from models.trade_transfer import TradeTransfer
+from models.location import Location, CustomLocationType
 
 __all__ = [
     "User",
@@ -23,4 +24,6 @@ __all__ = [
     "PriceHistory",
     "WebhookCredential",
     "TradeTransfer",
+    "Location",
+    "CustomLocationType",
 ]

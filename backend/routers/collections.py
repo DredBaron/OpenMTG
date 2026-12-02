@@ -15,6 +15,7 @@ from markets import MARKETS, resolve_base_currency_and_rate
 
 import models
 import schemas
+import services.locations as locations_service
 import services.photo_files as photo_files
 import services.scryfall as scryfall_service
 from services.scryfall_queue import scryfall_queue, Priority
@@ -63,20 +64,22 @@ def add_card(
     db: Session = Depends(get_db),
     current_user: models.User = Depends(get_current_user),
 ):
+    location_id = None
+    if payload.location_id is not None:
+        location_id = locations_service.resolve_location_id(db, current_user.id, payload.location_id)
+
     card = scryfall_service.get_card_by_scryfall_id(payload.scryfall_id, db)
     if not card:
         raise HTTPException(status_code=404, detail="Card not found on Scryfall")
 
-    existing = (
-        db.query(models.CollectionEntry)
-        .filter(
-            models.CollectionEntry.user_id == current_user.id,
-            models.CollectionEntry.card_id == card.id,
-            models.CollectionEntry.foil == payload.foil,
-            models.CollectionEntry.condition == payload.condition,
-            models.CollectionEntry.language == payload.language,
-        )
-        .first()
+    existing = locations_service.find_matching_entry(
+        db,
+        user_id=current_user.id,
+        card_id=card.id,
+        foil=payload.foil,
+        condition=payload.condition,
+        language=payload.language,
+        location_id=location_id,
     )
 
     if existing:
@@ -94,6 +97,7 @@ def add_card(
         condition=payload.condition,
         language=payload.language,
         notes=payload.notes,
+        location_id=location_id,
     )
     db.add(entry)
     db.commit()
@@ -150,6 +154,19 @@ def update_entry(
         entry.loaned_to = payload.loaned_to
     if payload.loan_date is not None:
         entry.loan_date = payload.loan_date
+    if "location_id" in payload.model_fields_set:
+        entry.location_id = locations_service.resolve_location_id(db, current_user.id, payload.location_id)
+    if payload.showroom_show_location is not None:
+        locations_service.require_enabled(db)
+        entry.showroom_show_location = payload.showroom_show_location
+
+    duplicate = locations_service.find_duplicate_of(db, entry)
+    if duplicate:
+        removed_paths = locations_service.merge_entry_into(db, entry, duplicate)
+        db.commit()
+        photo_files.remove_files(removed_paths)
+        db.refresh(duplicate)
+        return duplicate
 
     db.commit()
     db.refresh(entry)
@@ -465,16 +482,14 @@ def import_collection(
                 skipped += 1
                 continue
 
-            existing = (
-                db.query(models.CollectionEntry)
-                .filter(
-                    models.CollectionEntry.user_id == current_user.id,
-                    models.CollectionEntry.card_id == card.id,
-                    models.CollectionEntry.foil == payload.foil,
-                    models.CollectionEntry.condition == payload.condition,
-                    models.CollectionEntry.language == "en",
-                )
-                .first()
+            existing = locations_service.find_matching_entry(
+                db,
+                user_id=current_user.id,
+                card_id=card.id,
+                foil=payload.foil,
+                condition=payload.condition,
+                language="en",
+                location_id=None,
             )
 
             if existing:
@@ -534,7 +549,6 @@ async def upload_photo(
     if len(contents) > MAX_PHOTO_BYTES:
         raise HTTPException(status_code=413,
                             detail=f"Photos can be at most {MAX_PHOTO_BYTES // (1024 * 1024)} MB")
-    # The type comes from the file's contents, never from its name or the declared content type.
     ext = photo_files.image_extension(contents[:16])
     if ext is None:
         raise HTTPException(status_code=400,
@@ -546,7 +560,6 @@ async def upload_photo(
     if not file_path.startswith(photos_dir + os.sep):
         raise HTTPException(status_code=400, detail="Invalid path")
 
-    # Write to a temporary name first so a half-written file is never served.
     partial_path = file_path + ".part"
     with open(partial_path, "wb") as f:
         f.write(contents)
@@ -560,7 +573,7 @@ async def upload_photo(
     replaced_path = None
     if existing:
         if existing.file_path != file_path:
-            replaced_path = existing.file_path  # e.g. a JPEG replaced by a PNG
+            replaced_path = existing.file_path
         existing.file_path = file_path
     else:
         db.add(models.CardPhoto(

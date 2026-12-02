@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import LocationSelect from './LocationSelect'
 import { Link } from 'react-router-dom'
 import { Upload, Check, AlertTriangle, X } from 'lucide-react'
 import { IMPORT_RATE_LIMITED_MESSAGE, MAX_IMPORT_LINES } from '../constants'
@@ -6,7 +7,7 @@ import { IMPORT_RATE_LIMITED_MESSAGE, MAX_IMPORT_LINES } from '../constants'
 const FORMATS = ['Standard', 'Pioneer', 'Modern', 'Legacy', 'Vintage', 'Commander', 'Pauper', 'Draft', 'Other']
 
 export default function DeckImportModal({ onClose, onImported }) {
-  const [form, setForm] = useState({ name: '', format: '', description: '' })
+  const [form, setForm] = useState({ name: '', format: '', description: '', location_id: null })
   const [text, setText] = useState('')
   const [loading, setLoading] = useState(false)
   const [progress, setProgress] = useState({ total: 0, done: 0, card: '' })
@@ -32,6 +33,7 @@ export default function DeckImportModal({ onClose, onImported }) {
           format: form.format || null,
           description: form.description.trim() || null,
           list_text: text,
+          location_id: form.location_id,
         }),
       })
 
@@ -104,6 +106,9 @@ export default function DeckImportModal({ onClose, onImported }) {
                   onChange={e => setForm(f => ({ ...f, description: e.target.value }))} />
               </div>
             </div>
+
+            <LocationSelect value={form.location_id} style={{ marginTop: '1rem', marginBottom: 0 }}
+              onChange={id => setForm(f => ({ ...f, location_id: id }))} />
 
             <p className="import-description" style={{ marginTop: '1rem' }}>
               Paste a Moxfield, MTGO, or Arena deck list. Commander, Mainboard, and Sideboard section headers are recognized.

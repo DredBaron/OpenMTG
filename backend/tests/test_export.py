@@ -228,6 +228,20 @@ class TestExportCollectionJson:
         data = json.loads(r.content)
         assert data[0]["foil"] is True
 
+    def test_location_name_exported(self, client, db, regular_user):
+        card = make_card(db)
+        binder = models.Location(user_id=regular_user.id, name="Trade Binder", kind="binder")
+        db.add(binder)
+        db.commit()
+        placed = add_collection_entry(db, regular_user, card)
+        placed.location_id = binder.id
+        db.commit()
+        add_collection_entry(db, regular_user, card)
+
+        r = client.get("/export/collection/json", headers=auth_headers(regular_user))
+        data = json.loads(r.content)
+        assert sorted(row["location"] for row in data) == ["", "Trade Binder"]
+
 
 # GET /export/collection/csv
 
@@ -266,6 +280,13 @@ class TestExportCollectionCsv:
         r = client.get("/export/collection/csv", headers=auth_headers(regular_user))
         reader = list(csv.DictReader(io.StringIO(r.text)))
         assert len(reader) == 2
+
+    def test_location_is_last_column(self, client, db, regular_user):
+        add_collection_entry(db, regular_user, make_card(db))
+
+        r = client.get("/export/collection/csv", headers=auth_headers(regular_user))
+        header = r.text.splitlines()[0].split(",")
+        assert header[-1] == "location"
 
 
 # GET /export/collection/sql

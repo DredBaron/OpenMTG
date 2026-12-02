@@ -1,11 +1,6 @@
-"""Card photo files on disk: what may be uploaded, and removing files when their photos go away.
-
-Photo rows disappear with their collection entry (database cascade), but the files do not, so every
-path that deletes entries or photos collects the file paths first and calls remove_files() once the
-database change is committed.
-"""
 import logging
 import os
+import shutil
 
 from sqlalchemy.orm import Session
 
@@ -21,8 +16,6 @@ def photos_dir() -> str:
 
 
 def image_extension(head: bytes) -> str | None:
-    """The file extension for a JPEG, PNG or WebP image judged by its first bytes, else None.
-    The uploaded file name and content type are not trusted."""
     if head.startswith(b"\xff\xd8\xff"):
         return ".jpg"
     if head.startswith(b"\x89PNG\r\n\x1a\n"):
@@ -46,11 +39,17 @@ def user_photo_paths(db: Session, user_id: int) -> list[str]:
     return [path for (path,) in rows]
 
 
-def remove_files(paths) -> None:
-    """Delete photo files; call only after the database change is committed.
+def copy_for_entry(path: str, entry_id: int, side: str) -> str:
+    new_path = os.path.join(photos_dir(), f"{entry_id}_{side}{os.path.splitext(path)[1]}")
+    try:
+        shutil.copyfile(path, new_path)
+    except OSError as exc:
+        logger.warning("Could not copy photo file %s: %s", path, exc)
+        return path
+    return new_path
 
-    Never touches anything outside the photo directory, ignores files that are already gone, and
-    logs instead of raising: a leftover file must not fail the request that removed its photo."""
+
+def remove_files(paths) -> None:
     base = photos_dir()
     for path in paths:
         real = os.path.realpath(path)

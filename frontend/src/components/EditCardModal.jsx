@@ -6,6 +6,8 @@ import SetPicker from './SetPicker'
 import { useCurrency } from '../hooks/useCurrency'
 import { formatPrice, resolvePrice } from '../utils/currency'
 import PhotoUploadModal from './PhotoUploadModal'
+import LocationSelect from './LocationSelect'
+import { useAuth } from '../hooks/useAuth'
 
 export default function EditCardModal({ entry, onClose }) {
   const qc = useQueryClient()
@@ -19,16 +21,19 @@ export default function EditCardModal({ entry, onClose }) {
     on_loan: entry.on_loan || false,
     loaned_to: entry.loaned_to || '',
     loan_date: entry.loan_date ? entry.loan_date.split('T')[0] : '',
+    location_id: entry.location_id ?? null,
   })
   const [card, setCard] = useState(entry.card)
   const [showPhotos, setShowPhotos] = useState(false)
   const { currency, market } = useCurrency()
+  const { locationsEnabled } = useAuth()
 
   const save = useMutation({
     mutationFn: () => {
       const payload = { ...form }
       if (payload.loan_date === '') payload.loan_date = null
       if (!payload.on_loan) { payload.loaned_to = undefined; payload.loan_date = undefined }
+      if (!locationsEnabled) delete payload.location_id
       return api.patch(`/collection/${entry.id}`, payload)
     },
     onSuccess: () => { qc.invalidateQueries(['collection']); onClose() }
@@ -106,6 +111,9 @@ export default function EditCardModal({ entry, onClose }) {
             </label>
           </div>
         </div>
+
+        <LocationSelect value={form.location_id} style={{ marginTop: '0.75rem' }}
+          onChange={id => setForm(f => ({ ...f, location_id: id }))} />
 
         <div className="form-group">
           <label>Notes</label>

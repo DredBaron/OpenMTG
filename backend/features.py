@@ -11,12 +11,12 @@ from sqlalchemy.orm import Session
 from database import get_db
 import services.settings as settings_service
 
-# Setting key -> name used in the 403 message.
 FEATURES = {
     "showroom_enabled":                   "Showroom",
     "card_search_enabled":                "Card search",
     "trades_enabled":                     "Trades",
     "home_assistant_integration_enabled": "Home Assistant integration",
+    "locations_enabled":                  "Locations",
 }
 
 
@@ -31,14 +31,19 @@ def is_enabled(db: Session, key: str) -> bool:
     return value == "true"
 
 
+def ensure_enabled(db: Session, key: str) -> None:
+    """Answer 403 while the feature is disabled. For endpoints of ungated routers that touch a
+    feature only on some requests, such as a collection edit that sets a location."""
+    if not is_enabled(db, key):
+        raise HTTPException(status_code=403, detail=f"{FEATURES[key]} is disabled on this server")
+
+
 def require_feature(key: str):
     """Router dependency that answers 403 while the feature is disabled."""
     if key not in FEATURES:
         raise KeyError(f"Unknown feature toggle: {key}")
-    detail = f"{FEATURES[key]} is disabled on this server"
 
     def _require_enabled(db: Session = Depends(get_db)) -> None:
-        if not is_enabled(db, key):
-            raise HTTPException(status_code=403, detail=detail)
+        ensure_enabled(db, key)
 
     return _require_enabled

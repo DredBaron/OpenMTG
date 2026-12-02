@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { useParams, Link } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
-import { Eye } from 'lucide-react'
+import { Eye, MapPin } from 'lucide-react'
 import { usePersistedView } from '../hooks/usePersistedView'
 import { DeckPreviewRow } from '../components/DeckPreviewRow'
 import CardImageModal from '../components/CardImageModal'
@@ -79,6 +79,7 @@ export default function Showroom() {
                 key={deck.id}
                 deck={deck}
                 cardW={cardW}
+                location={deck.location_name}
                 actions={
                   <Link
                     to={`/showroom/display/${slug}/deck/${deck.id}`}
@@ -99,15 +100,19 @@ export default function Showroom() {
           </div>
           <div className="deck-grid" style={{ gridTemplateColumns: `repeat(auto-fill, minmax(${gridMin}px, 1fr))` }}>
             {cards.map(card => (
-              <div
-                key={card.id}
-                className="deck-grid-item showroom-card-clickable"
-                onClick={() => setViewing(card)}>
-                {card.image_uri
-                  ? <img src={card.image_uri} alt={card.name} />
-                  : <div className="showroom-card-placeholder">{card.name}</div>
-                }
-                {card.foil && <div className="deck-grid-qty">F</div>}
+              <div key={card.id} className="showroom-card-cell">
+                <div
+                  className="deck-grid-item showroom-card-clickable"
+                  onClick={() => setViewing(card)}>
+                  {card.image_uri
+                    ? <img src={card.image_uri} alt={card.name} />
+                    : <div className="showroom-card-placeholder">{card.name}</div>
+                  }
+                  {card.foil && <div className="deck-grid-qty">F</div>}
+                </div>
+                {card.location_name && (
+                  <div className="location-label"><MapPin size={11} /> {card.location_name}</div>
+                )}
               </div>
             ))}
           </div>
