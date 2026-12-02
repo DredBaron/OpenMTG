@@ -219,20 +219,19 @@ export default function Settings() {
   });
 
   useEffect(() => {
-    // eslint-disable-next-line react-hooks/set-state-in-effect
     if (pollFast && status?.stale_cards === 0) setPollFast(false);
   }, [status?.stale_cards, pollFast]);
 
   const [form, setForm] = useState({
     price_refresh_hours: 72, showroom_enabled: true, card_search_enabled: true, trades_enabled: true,
     home_assistant_integration_enabled: false, home_assistant_max_credentials_per_user: 3,
+    locations_enabled: false,
   });
   const [refreshing, setRefreshing] = useState(false);
   const [refreshMsg, setRefreshMsg] = useState("");
 
   useEffect(() => {
     if (currentSettings) {
-      // eslint-disable-next-line react-hooks/set-state-in-effect
       setForm({
         price_refresh_hours: parseInt(currentSettings.price_refresh_hours),
         scryfall_rps: parseInt(currentSettings.scryfall_rps),
@@ -241,6 +240,7 @@ export default function Settings() {
         trades_enabled: currentSettings.trades_enabled !== 'false',
         home_assistant_integration_enabled: currentSettings.home_assistant_integration_enabled === 'true',
         home_assistant_max_credentials_per_user: parseInt(currentSettings.home_assistant_max_credentials_per_user) || 3,
+        locations_enabled: currentSettings.locations_enabled === 'true',
       });
     }
   }, [currentSettings]);
@@ -514,6 +514,41 @@ export default function Settings() {
                 </div>
                 <div className="telemetry-toggle-desc">
                   When disabled, the Trades nav link and pages are hidden for all users.
+                </div>
+              </div>
+            </div>
+
+            <div className="telemetry-toggle-row" style={{ marginTop: '0.75rem' }}>
+              <div className="toggle-wrap">
+                <label className="toggle-label">
+                  <input
+                    type="checkbox"
+                    checked={!!form.locations_enabled}
+                    onChange={() => {
+                      const next = !form.locations_enabled;
+                      setForm(f => ({ ...f, locations_enabled: next }));
+                      save.mutate({ locations_enabled: next });
+                    }}
+                    className="toggle-input"
+                  />
+                  <span
+                    className="toggle-track"
+                    style={{ background: form.locations_enabled ? 'var(--accent)' : 'var(--surface2)' }}
+                  />
+                  <span
+                    className="toggle-thumb"
+                    style={{ left: form.locations_enabled ? '17px' : '3px' }}
+                  />
+                </label>
+              </div>
+              <div style={{ flex: 1 }}>
+                <div className="telemetry-toggle-title">
+                  {form.locations_enabled ? 'Locations are enabled' : 'Locations are disabled'}
+                </div>
+                <div className="telemetry-toggle-desc">
+                  When enabled, every user gets a Locations page and can record which binder, box, deck or
+                  other location holds each card and deck. When disabled, Locations is hidden for all users,
+                  but every location and assignment is kept.
                 </div>
               </div>
             </div>
