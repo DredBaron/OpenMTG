@@ -1,0 +1,106 @@
+name: Publish
+
+on:
+  push:
+    branches: [main]
+    paths-ignore:
+      - "**.md"
+      - "docs/**"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: publish
+  cancel-in-progress: false
+
+jobs:
+  tests:
+    name: Tests
+    if: github.repository == 'DredBaron/OpenMTG'
+    uses: ./.github/workflows/ci.yml
+
+  version:
+    name: Read version
+    if: github.repository == 'DredBaron/OpenMTG'
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.read.outputs.version }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+
+      - name: Read APPLICATION_VERSION
+        id: read
+        run: |
+          version=$(sed -n 's/.*"APPLICATION_VERSION": "\([0-9.]*\)".*/\1/p' backend/constants.py)
+          if ! [[ $version =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "::error file=backend/constants.py::Could not read a valid APPLICATION_VERSION (got '$version')"
+            exit 1
+          fi
+          echo "version=v$version" >> "$GITHUB_OUTPUT"
+
+  publish:
+    name: Publish ${{ matrix.arch }}
+    needs: [tests, version]
+    runs-on: ${{ matrix.runner }}
+    permissions:
+      contents: read
+      packages: write
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: amd64
+            runner: ubuntu-latest
+            image: ghcr.io/dredbaron/openmtg
+          - arch: arm64
+            runner: ubuntu-24.04-arm
+            image: ghcr.io/dredbaron/openmtg-arm64
+    env:
+      IMAGE: ${{ matrix.image }}
+      VERSION: ${{ needs.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Check the version is not published yet
+        id: check
+        run: |
+          if out=$(docker buildx imagetools inspect "$IMAGE:$VERSION" 2>&1); then
+            echo "::warning::$IMAGE:$VERSION is already published; not overwriting it. Bump APPLICATION_VERSION to publish a new image."
+            echo "publish=false" >> "$GITHUB_OUTPUT"
+          elif grep -q "not found" <<< "$out"; then
+            echo "publish=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "::error::Could not check $IMAGE:$VERSION: $out"
+            exit 1
+          fi
+
+      - if: steps.check.outputs.publish == 'true'
+        uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069
+
+      - if: steps.check.outputs.publish == 'true'
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc
+        with:
+          context: .
+          platforms: linux/${{ matrix.arch }}
+          pull: true
+          push: true
+          provenance: false
+          tags: |
+            ${{ env.IMAGE }}:${{ env.VERSION }}
+            ${{ env.IMAGE }}:latest
+          labels: |
+            org.opencontainers.image.version=${{ env.VERSION }}
+            org.opencontainers.image.revision=${{ github.sha }}
+            org.opencontainers.image.source=https://github.com/DredBaron/OpenMTG
+
+      - if: steps.check.outputs.publish == 'true'
+        name: Summary
+        run: echo "Published \`$IMAGE:$VERSION\` and \`$IMAGE:latest\` from \`${GITHUB_SHA::7}\`" >> "$GITHUB_STEP_SUMMARY"
