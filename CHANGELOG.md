@@ -1,5 +1,26 @@
 # Changelog
 
+## v1.12.0
+
+### Added
+
+- **Locations** - Record where cards and decks are kept, such as binders, boxes, display cases, bags, decks, or custom location types.
+  - New Locations page listing each location with its card and deck counts, in grid or list view. Locations can be renamed, retyped, annotated with notes, and deleted.
+  - Custom location types (e.g. "Trade Binders") can be created from the location form and deleted from the Locations page once no location uses them.
+  - Pick a location when adding a card (Add Card, Card Search) or creating or importing a deck. Change it later from the card's Edit dialog or the deck's page.
+  - The Collection page has a Location column (shown by default in place of Notes, which stays available) and a Location filter.
+  - The same printing can now be kept in more than one location. The collection holds one entry per printing, foil, condition, language and location. Moving copies into a location that already holds identical copies merges the two entries, including their photos.
+  - Showroom owners can choose, per card and per deck, to show its location on their public Showroom.
+  - Deleting a location does not delete associated cards and decks, which are left with no location.
+  - Admin toggle in Settings, off by default. Turning it off hides Locations for every user but keeps all locations and assignments.
+- Collection exports (CSV, JSON, SQL) include a `location` column, added as the last column.
+
+### Changed
+
+- Cards received in a trade or added by a collection import arrive with no location.
+- New database migration `d5e6f7a8b9c0`, applied automatically on startup. Downgrading past it fails if any user holds the same card in more than one location.
+- Version bumped from 1.11.0 to 1.12.0 within `constants.py`.
+
 ## v1.11.0
 
 Security fixes. All instances should update. Everyone will need to sign in again after updating.
