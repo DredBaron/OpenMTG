@@ -13,6 +13,7 @@ DEFAULTS = {
     "trades_enabled": "true",
     "home_assistant_integration_enabled": "false",
     "home_assistant_max_credentials_per_user": "3",
+    "locations_enabled": "false",
 }
 
 _cache: dict | None = None
