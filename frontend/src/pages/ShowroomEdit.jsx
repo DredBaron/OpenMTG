@@ -4,6 +4,7 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { Eye, Layers, Trash2 } from 'lucide-react'
 import { useAuth } from '../hooks/useAuth'
 import { usePersistedView } from '../hooks/usePersistedView'
+import { useLocations, locationNameMap } from '../hooks/useLocations'
 import { DeckPreviewRow } from '../components/DeckPreviewRow'
 import CardImageModal from '../components/CardImageModal'
 import api from '../api'
@@ -11,13 +12,14 @@ import api from '../api'
 const SIZE_MAP = { sm: 60, md: 80, lg: 100 }
 const GRID_MAP = { sm: 100, md: 140, lg: 180 }
 
-function ShowroomCardItem({ card, onRemove }) {
+function ShowroomCardItem({ card, onRemove, locationToggle }) {
   const [hovered, setHovered] = useState(false)
   const [confirmRemove, setConfirmRemove] = useState(false)
   const [viewing, setViewing] = useState(false)
 
   return (
     <>
+      <div className="showroom-card-cell">
       <div
         className="deck-grid-item"
         onMouseEnter={() => setHovered(true)}
@@ -46,6 +48,8 @@ function ShowroomCardItem({ card, onRemove }) {
           </div>
         )}
       </div>
+      {locationToggle}
+      </div>
 
       {viewing && <CardImageModal card={card} onClose={() => setViewing(false)} />}
     </>
@@ -60,6 +64,40 @@ export default function ShowroomEdit() {
   const [cardSize, setCardSize] = usePersistedView('showroom-card-size', 'md')
   const cardW = SIZE_MAP[cardSize]
   const gridMin = GRID_MAP[cardSize]
+  const { enabled: locationsEnabled, locations } = useLocations()
+  const locationNames = locationNameMap(locations)
+  
+  const { data: entries = [] } = useQuery({
+    queryKey: ['collection'],
+    queryFn: () => api.get('/collection').then(r => r.data),
+    enabled: showroomEnabled && locationsEnabled,
+  })
+  const { data: ownDecks = [] } = useQuery({
+    queryKey: ['decks'],
+    queryFn: () => api.get('/decks').then(r => r.data),
+    enabled: showroomEnabled && locationsEnabled,
+  })
+  const entryById = Object.fromEntries(entries.map(e => [e.id, e]))
+  const deckById = Object.fromEntries(ownDecks.map(d => [d.id, d]))
+
+  const setShowLocation = useMutation({
+    mutationFn: ({ path, value }) => api.patch(path, { showroom_show_location: value }),
+    onSuccess: () => {
+      for (const queryKey of [['showroom', slug], ['collection'], ['decks']]) qc.invalidateQueries({ queryKey })
+    },
+  })
+
+  const locationToggle = (item, path) => {
+    const name = item && locationNames[item.location_id]
+    if (!name) return null
+    return (
+      <label className="showroom-location-toggle">
+        <input type="checkbox" checked={item.showroom_show_location} style={{ width: 'auto' }}
+          onChange={e => setShowLocation.mutate({ path, value: e.target.checked })} />
+        Show location: {name}
+      </label>
+    )
+  }
 
   const { data, isLoading } = useQuery({
     queryKey: ['showroom', slug],
@@ -142,14 +180,18 @@ export default function ShowroomEdit() {
                 key={deck.id}
                 deck={deck}
                 cardW={cardW}
+                location={deck.location_name}
                 actions={
-                  <button
-                    className="btn btn-ghost btn-sm"
-                    title="Remove from showroom"
-                    style={{ color: 'var(--accent)' }}
-                    onClick={() => removeDeck.mutate(deck.id)}>
-                    <Eye size={14} />
-                  </button>
+                  <>
+                    {locationToggle(deckById[deck.id], `/decks/${deck.id}`)}
+                    <button
+                      className="btn btn-ghost btn-sm"
+                      title="Remove from showroom"
+                      style={{ color: 'var(--accent)' }}
+                      onClick={() => removeDeck.mutate(deck.id)}>
+                      <Eye size={14} />
+                    </button>
+                  </>
                 }
               />
             ))}
@@ -168,6 +210,7 @@ export default function ShowroomEdit() {
                 key={card.id}
                 card={card}
                 onRemove={() => removeCard.mutate(card.id)}
+                locationToggle={locationToggle(entryById[card.id], `/collection/${card.id}`)}
               />
             ))}
           </div>
