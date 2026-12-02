@@ -8,7 +8,7 @@
 ![Arch](https://img.shields.io/badge/arch-AMD64%20%7C%20ARM64-informational)
 ![Scryfall](https://img.shields.io/badge/data-Scryfall-E35B2A)
 
-Self-hosted MTG card inventory server with multi-account support, collection tracking, deck building, statistics, wishlist, public Showroom display, card trading, loan tracking, card photos, Home Assistant integration, and import/export. Built with FastAPI and React, deployed with Docker.
+Self-hosted MTG card inventory server with multi-account support, collection tracking, deck building, statistics, wishlist, public Showroom display, card trading, loan tracking, storage locations, card photos, Home Assistant integration, and import/export. Built with FastAPI and React, deployed with Docker.
 
 ---
 
@@ -45,6 +45,7 @@ As of release 1.10.0, this project has reached a point where it is considered fe
 - **Currency** - USD and EUR supported natively. Admins can add custom currencies (CAD, GBP, AUD, etc.) via the Admin panel. Rates are fetched and refreshed automatically.
 - **Card Trading** - Propose and complete card trades with other users on the same instance. Both sides confirm before cards auto-transfer between collections. Trade history stored separately.
 - **Loan Tracking** - Mark cards in your collection as on loan with a recipient name and date. Loaned cards display a badge in the Collection view.
+- **Locations** - Record which binder, box, display case, bag, deck, or custom location holds each card and deck. Filter the Collection by location, see per-location card and deck counts, and optionally show a card's or deck's location on the Showroom. Admin-gated and off by default.
 - **Card Photos** - Upload front and back photos for individual cards in your collection. Photos are viewable by trade counterparts when reviewing a trade offer.
 - **Home Assistant Integration** - Per-user webhook credentials push trade and wishlist price-target alerts to Home Assistant, and a bearer-authenticated pull endpoint serves live collection stats to a Home Assistant sensor. Admin-gated and off by default.
 
@@ -190,6 +191,7 @@ All configuration is done via the `.env` file or the admin **Settings** panel in
 | Card Search | Enables the Card Search page and nav link | Enabled |
 | Trades | Enables the Trades page, nav link, and trade proposal workflow between users | Enabled |
 | Home Assistant Integration | Enables the Webhooks page and per-user webhook credentials for pushing trade/wishlist events to Home Assistant and pulling live stats | Disabled |
+| Locations | Enables the Locations page, nav link, location pickers on cards and decks, and per-card/per-deck Showroom location toggles | Disabled |
 
 ---
 
